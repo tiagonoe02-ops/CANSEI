@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Preparar Android SDK existente
+      - name: Preparar Android SDK
         shell: bash
         run: |
           set -e
@@ -32,7 +32,8 @@ jobs:
           ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -type f -name sdkmanager | sort | tail -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
             echo "ERRO: sdkmanager não encontrado."
@@ -53,16 +54,32 @@ jobs:
       - name: Instalar plataforma Android 37
         shell: bash
         run: |
+          set -e
+
           bash "$SDKMANAGER" --channel=3 \
             "platform-tools" \
-            "platforms;android-37"
+            "platforms;android-37.0" \
+            "build-tools;37.0.0"
+
+          mkdir -p "$ANDROID_HOME/platforms"
+
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ]; then
+            ln -sfn android-37.0 \
+              "$ANDROID_HOME/platforms/android-37"
+          else
+            echo "ERRO: Plataforma Android 37.0 não foi instalada."
+            exit 1
+          fi
+
+          echo "Android 37 preparado."
 
       - name: Extrair projecto
         shell: bash
         run: |
           set -e
 
-          ZIP=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
+          ZIP=$(find . -maxdepth 1 -type f \
+            -name "*.zip" | head -n 1)
 
           if [ -z "$ZIP" ]; then
             echo "ERRO: ZIP não encontrado."
@@ -72,7 +89,8 @@ jobs:
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
 
-          GRADLEW=$(find extracted -type f -name gradlew | head -n 1)
+          GRADLEW=$(find extracted -type f \
+            -name gradlew | head -n 1)
 
           if [ -z "$GRADLEW" ]; then
             echo "ERRO: gradlew não encontrado."
