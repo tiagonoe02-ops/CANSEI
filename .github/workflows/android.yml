@@ -24,11 +24,38 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Instalar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Preparar Android SDK existente
+        shell: bash
+        run: |
+          set -e
+
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERRO: sdkmanager não encontrado."
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          echo "Android SDK encontrado."
 
       - name: Aceitar licenças Android
-        run: yes | sdkmanager --licenses || true
+        shell: bash
+        run: |
+          yes | bash "$SDKMANAGER" --licenses || true
+
+      - name: Instalar plataforma Android 37
+        shell: bash
+        run: |
+          bash "$SDKMANAGER" --channel=3 \
+            "platform-tools" \
+            "platforms;android-37"
 
       - name: Extrair projecto
         shell: bash
@@ -58,12 +85,6 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
           echo "Projecto encontrado em: $PROJECT_DIR"
-
-      - name: Instalar plataforma Android 37
-        run: |
-          sdkmanager --channel=3 \
-            "platform-tools" \
-            "platforms;android-37"
 
       - name: Preparar assinatura Debug
         shell: bash
